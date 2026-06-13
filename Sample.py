@@ -1,1 +1,1 @@
-print("Python is running")
+print("Python is running successfully")
