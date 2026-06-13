@@ -1,18 +1,19 @@
 import os
 import google.generativeai as genai
+import streamlit as st
 
 from dotenv import load_dotenv
 from database import execute_query
 
+# st.title("THIS IS MY NL TO SQL APPLICATION")
 # --------------------------------------------------
 # Load Environment Variables
 # --------------------------------------------------
 load_dotenv()
-
+print("API Key:", os.getenv("GEMINI_API_KEY"))
 genai.configure(
     api_key=os.getenv("GEMINI_API_KEY")
 )
-
 model = genai.GenerativeModel("gemini-2.5-flash")
 
 # --------------------------------------------------
@@ -62,13 +63,10 @@ User Question:
 
         result = response.text.strip().upper()
 
-        if "VALID" in result:
-            return True
-
-        return False
+        return result == "VALID"
 
     except Exception as e:
-        print(f"\n❌ Validation Error: {e}")
+        st.error(f"Validation Error: {e}")
         return False
 
 
@@ -108,13 +106,10 @@ Question:
 
     except Exception as e:
 
-        print(f"\n❌ SQL Generation Error: {e}")
+        st.error(f"SQL Generation Error: {e}")
         return None
 
 
-# --------------------------------------------------
-# Validate SQL
-# --------------------------------------------------
 # --------------------------------------------------
 # Validate SQL
 # --------------------------------------------------
@@ -176,88 +171,262 @@ def validate_sql(sql):
 
     return True, "VALID"
 
+
 # --------------------------------------------------
-# Main Application
+# Streamlit UI
 # --------------------------------------------------
-print("\n===================================")
-print(" AI Powered Natural Language to SQL")
-print("===================================\n")
 
-while True:
+st.set_page_config(
+    page_title="AI Powered NL to SQL",
+    page_icon="🤖",
+    layout="wide"
+)
 
-    question = input("Ask Question (or type exit): ")
+# -------------------------
+# Custom Styling
+# -------------------------
+st.markdown("""
+<style>
 
-    if question.lower() == "exit":
-        print("\n👋 Exiting Application...")
-        break
+.main {
+    padding-top: 1rem;
+}
 
-    # --------------------------------------
-    # Step 1: Validate User Question
-    # --------------------------------------
-    is_valid_question = validate_business_question(question)
+.header {
+    text-align: center;
+    padding: 20px;
+    border-radius: 10px;
+    background-color: #0E1117;
+    color: white;
+    margin-bottom: 20px;
+}
+
+.small-text {
+    color: #A0A0A0;
+    text-align: center;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+# -------------------------
+# Header
+# -------------------------
+st.markdown("""
+<div class="header">
+    <h1>🤖 AI Powered Natural Language to SQL</h1>
+    <p>Generate SQL Queries using Google Gemini AI</p>
+</div>
+""", unsafe_allow_html=True)
+
+st.info("""
+### 💡 Sample Questions You Can Ask
+
+📊 Revenue Analysis
+- Show total revenue by customer
+- Show total revenue by region
+- Show total revenue by product
+- Which customer generated the highest revenue?
+- Show top 5 customers by revenue
+
+""")
+
+# -------------------------
+# Sidebar
+# -------------------------
+with st.sidebar:
+
+    st.header("📌 Application Info")
+
+    st.success("NL to SQL Generator")
+
+    st.markdown("""
+### Technologies Used
+
+- Python
+- Streamlit
+- Google Gemini
+- SQLAlchemy
+- Pandas
+""")
+
+    st.markdown("---")
+
+    st.header("📊 Available Schema")
+
+    st.code("""
+sales
+
+order_id
+customer_name
+region
+product
+amount
+order_date
+""")
+
+# -------------------------
+# Dashboard Metrics
+# -------------------------
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.metric(
+        label="Database",
+        value="Sales"
+    )
+
+with col2:
+    st.metric(
+        label="AI Model",
+        value="Gemini"
+    )
+
+with col3:
+    st.metric(
+        label="Query Mode",
+        value="Read Only"
+    )
+
+st.markdown("---")
+
+# -------------------------
+# Input Section
+# -------------------------
+st.subheader("Ask Your Question")
+
+question = st.text_area(
+    "",
+    placeholder="Example: Show top 5 customers by revenue",
+    height=120
+)
+
+generate_button = st.button(
+    "🚀 Generate SQL & Execute Query",
+    use_container_width=True
+)
+
+# -------------------------
+# Processing
+# -------------------------
+if generate_button:
+
+    if not question.strip():
+
+        st.warning("Please enter a question.")
+        st.stop()
+
+    # Step 1
+    with st.spinner("🔍 Validating question..."):
+
+        is_valid_question = validate_business_question(question)
 
     if not is_valid_question:
 
-        print("\n⚠️ Warning:")
-        print("The requested information is not available in the database.")
-        print("Available Table: sales")
-        print("Available Columns:")
-        print(" - order_id")
-        print(" - customer_name")
-        print(" - region")
-        print(" - product")
-        print(" - amount")
-        print(" - order_date")
-        print()
+        st.error(
+            "The requested information is not available in the database."
+        )
 
-        continue
+        st.info("""
+Available Table: sales
 
-    # --------------------------------------
-    # Step 2: Generate SQL
-    # --------------------------------------
-    sql_query = generate_sql(question)
+Available Columns:
+- order_id
+- customer_name
+- region
+- product
+- amount
+- order_date
+""")
+
+        st.stop()
+
+    # Step 2
+    with st.spinner("🤖 Generating SQL..."):
+
+        sql_query = generate_sql(question)
 
     if not sql_query:
 
-        print("\n❌ Failed to generate SQL.\n")
-        continue
+        st.error("Failed to generate SQL.")
+        st.stop()
 
-    print("\nGenerated SQL:")
-    print(sql_query)
+    # SQL Section
+    st.markdown("---")
+    st.subheader("📝 Generated SQL")
 
-    # --------------------------------------
-    # Step 3: Validate SQL
-    # --------------------------------------
+    st.code(
+        sql_query,
+        language="sql"
+    )
+
+    st.download_button(
+        label="📥 Download SQL",
+        data=sql_query,
+        file_name="generated_query.sql",
+        mime="text/plain"
+    )
+
+    # Step 3
     is_valid_sql, message = validate_sql(sql_query)
 
     if not is_valid_sql:
 
-        print(f"\n{message}\n")
-        continue
+        st.error(message)
+        st.stop()
 
-    # --------------------------------------
-    # Step 4: Execute Query
-    # --------------------------------------
+    # Step 4
     try:
 
-        result = execute_query(sql_query)
+        with st.spinner("⚡ Executing Query..."):
+
+            result = execute_query(sql_query)
 
         if isinstance(result, str):
 
-            print("\n❌ SQL Execution Error")
-            print(result)
-            print()
+            st.error("SQL Execution Error")
+
+            st.code(result)
 
         elif result.empty:
 
-            print("\n⚠️ No matching records found.\n")
+            st.warning("No matching records found.")
 
         else:
 
-            print("\nResults:")
-            print(result)
-            print()
+            st.markdown("---")
+
+            st.subheader("📊 Query Results")
+
+            st.dataframe(
+                result,
+                use_container_width=True
+            )
+
+            st.success(
+                f"Successfully returned {len(result)} row(s)"
+            )
+
+            csv = result.to_csv(index=False)
+
+            st.download_button(
+                label="📥 Download Results",
+                data=csv,
+                file_name="query_results.csv",
+                mime="text/csv"
+            )
 
     except Exception as e:
 
-        print(f"\n❌ Unexpected Error: {e}\n")
+        st.error(
+            f"Unexpected Error: {e}"
+        )
+
+# -------------------------
+# Footer
+# -------------------------
+st.markdown("---")
+
+st.caption(
+    "Developed using Streamlit • Google Gemini • SQLAlchemy • Pandas"
+)
